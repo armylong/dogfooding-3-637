@@ -1,16 +1,22 @@
+// Package yangfen 氧分系统控制器层
+// 提供氧分相关的HTTP接口处理
 package yangfen
 
 import (
 	"errors"
+	"strings"
 
 	yangfenBusiness "github.com/armylong/armylong-go/internal/business/yangfen"
 	yangfenCs "github.com/armylong/armylong-go/internal/cs/yangfen"
+	yangfenModel "github.com/armylong/armylong-go/internal/model/yangfen"
 	"github.com/gin-gonic/gin"
 )
 
+// YangfenController 氧分控制器
 type YangfenController struct {
 }
 
+// checkUid 检查用户ID是否有效
 func (c *YangfenController) checkUid(uid string) error {
 	if uid == "" {
 		return errors.New("uid不能为空")
@@ -18,8 +24,8 @@ func (c *YangfenController) checkUid(uid string) error {
 	return nil
 }
 
+// ActionGetBalance 查询余额
 func (c *YangfenController) ActionGetBalance(ctx *gin.Context, req *yangfenCs.BaseRequest) (*yangfenCs.BalanceResponse, error) {
-	// 查询余额
 	if err := c.checkUid(req.Uid); err != nil {
 		return nil, err
 	}
@@ -35,8 +41,8 @@ func (c *YangfenController) ActionGetBalance(ctx *gin.Context, req *yangfenCs.Ba
 	}, nil
 }
 
+// ActionRecharge 充值
 func (c *YangfenController) ActionRecharge(ctx *gin.Context, req *yangfenCs.RechargeRequest) (*yangfenCs.BalanceResponse, error) {
-	// 充值
 	if err := c.checkUid(req.Uid); err != nil {
 		return nil, err
 	}
@@ -58,8 +64,8 @@ func (c *YangfenController) ActionRecharge(ctx *gin.Context, req *yangfenCs.Rech
 	}, nil
 }
 
+// ActionConsume 消费
 func (c *YangfenController) ActionConsume(ctx *gin.Context, req *yangfenCs.ConsumeRequest) (*yangfenCs.BalanceResponse, error) {
-	// 消费
 	if err := c.checkUid(req.Uid); err != nil {
 		return nil, err
 	}
@@ -81,8 +87,8 @@ func (c *YangfenController) ActionConsume(ctx *gin.Context, req *yangfenCs.Consu
 	}, nil
 }
 
+// ActionTransfer 转账
 func (c *YangfenController) ActionTransfer(ctx *gin.Context, req *yangfenCs.TransferRequest) (*yangfenCs.CommonResponse, error) {
-	// 转账
 	if err := c.checkUid(req.Uid); err != nil {
 		return nil, err
 	}
@@ -115,8 +121,8 @@ func (c *YangfenController) ActionTransfer(ctx *gin.Context, req *yangfenCs.Tran
 	}, nil
 }
 
+// ActionRefund 退款
 func (c *YangfenController) ActionRefund(ctx *gin.Context, req *yangfenCs.RefundRequest) (*yangfenCs.BalanceResponse, error) {
-	// 退款
 	if err := c.checkUid(req.Uid); err != nil {
 		return nil, err
 	}
@@ -138,8 +144,8 @@ func (c *YangfenController) ActionRefund(ctx *gin.Context, req *yangfenCs.Refund
 	}, nil
 }
 
+// ActionGetTransactions 查看交易记录（旧接口，兼容原有功能）
 func (c *YangfenController) ActionGetTransactions(ctx *gin.Context, req *yangfenCs.BaseRequest) (*yangfenCs.TransactionListResponse, error) {
-	// 查看交易记录
 	if err := c.checkUid(req.Uid); err != nil {
 		return nil, err
 	}
@@ -155,6 +161,56 @@ func (c *YangfenController) ActionGetTransactions(ctx *gin.Context, req *yangfen
 	}, nil
 }
 
+// ActionGetTransactionsV2 查看交易记录（新接口，支持分页、筛选、排序）
+func (c *YangfenController) ActionGetTransactionsV2(ctx *gin.Context, req *yangfenCs.TransactionListRequest) (*yangfenCs.TransactionListResponseV2, error) {
+	if err := c.checkUid(req.Uid); err != nil {
+		return nil, err
+	}
+
+	// 构建查询参数
+	query := &yangfenModel.TransactionQuery{
+		Uid:      req.Uid,
+		Page:     req.Page,
+		PageSize: req.PageSize,
+		OrderBy:  req.OrderBy,
+		Order:    req.Order,
+	}
+
+	// 处理类型筛选
+	if req.Type != "" {
+		query.Types = strings.Split(req.Type, ",")
+	}
+
+	// 查询数据
+	result, err := yangfenBusiness.YangfenBusiness.GetTransactionsWithQuery(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+
+	// 转换数据格式
+	records := make([]yangfenCs.TransactionRecord, 0, len(result.List))
+	for _, tx := range result.List {
+		records = append(records, yangfenCs.TransactionRecord{
+			Id:          tx.Id,
+			Uid:         tx.Uid,
+			Type:        tx.Type,
+			Amount:      tx.Amount,
+			Balance:     tx.Balance,
+			Description: tx.Description,
+			CreatedAt:   tx.CreatedAt,
+		})
+	}
+
+	return &yangfenCs.TransactionListResponseV2{
+		List:       records,
+		Total:      result.Total,
+		Page:       result.Page,
+		PageSize:   result.PageSize,
+		TotalPages: result.TotalPages,
+	}, nil
+}
+
+// convertTransactions 转换交易记录格式
 func convertTransactions(transactions []map[string]any) []yangfenCs.TransactionRecord {
 	result := make([]yangfenCs.TransactionRecord, 0, len(transactions))
 	for _, t := range transactions {
@@ -168,25 +224,25 @@ func convertTransactions(transactions []map[string]any) []yangfenCs.TransactionR
 		if txType, ok := t["type"].(string); ok {
 			record.Type = txType
 		}
-		if amount, ok := t["amount"].(float64); ok {
-			record.Amount = int(amount)
+		if amount, ok := t["amount"].(int); ok {
+			record.Amount = amount
 		}
-		if balance, ok := t["balance"].(float64); ok {
-			record.Balance = int(balance)
+		if balance, ok := t["balance"].(int); ok {
+			record.Balance = balance
 		}
 		if desc, ok := t["description"].(string); ok {
 			record.Description = desc
 		}
-		if createdAt, ok := t["createdAt"].(float64); ok {
-			record.CreatedAt = int64(createdAt)
+		if createdAt, ok := t["createdAt"].(int64); ok {
+			record.CreatedAt = createdAt
 		}
 		result = append(result, record)
 	}
 	return result
 }
 
+// ActionClearData 清除数据
 func (c *YangfenController) ActionClearData(ctx *gin.Context, req *yangfenCs.BaseRequest) (*yangfenCs.CommonResponse, error) {
-	// 清除数据
 	if err := c.checkUid(req.Uid); err != nil {
 		return nil, err
 	}
