@@ -137,11 +137,11 @@ func (d *yangfenCmd) YangfenHandler(cmd *cobra.Command, args []string) {
 		fmt.Printf("用户 %s 交易记录 (共 %d 条):\n", uid, len(transactions))
 		fmt.Println("========================================")
 		for i, t := range transactions {
-			fmt.Printf("[%d] ID: %v\n", i+1, t["id"])
-			fmt.Printf("    类型: %v\n", t["type"])
-			fmt.Printf("    金额: %v\n", t["amount"])
-			fmt.Printf("    余额: %v\n", t["balance"])
-			fmt.Printf("    描述: %v\n", t["description"])
+			fmt.Printf("[%d] ID: %v\n", i+1, t.Id)
+			fmt.Printf("    类型: %v\n", t.Type)
+			fmt.Printf("    金额: %v\n", t.Amount)
+			fmt.Printf("    余额: %v\n", t.Balance)
+			fmt.Printf("    描述: %v\n", t.Description)
 			fmt.Println("----------------------------------------")
 		}
 		return
