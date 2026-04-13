@@ -1,3 +1,4 @@
+// Package yangfen 定义氧分系统的请求和响应数据结构
 package yangfen
 
 type BaseRequest struct {
@@ -31,6 +32,15 @@ type RefundRequest struct {
 	TransactionId string `json:"transactionId" form:"transactionId"`
 }
 
+type TransactionListRequest struct {
+	BaseRequest
+	Type     string `json:"type" form:"type"`
+	Page     int    `json:"page" form:"page"`
+	PageSize int    `json:"pageSize" form:"pageSize"`
+	OrderBy  string `json:"orderBy" form:"orderBy"`
+	Order    string `json:"order" form:"order"`
+}
+
 type TransactionRecord struct {
 	Id          string `json:"id"`
 	Uid         string `json:"uid"`
@@ -42,8 +52,11 @@ type TransactionRecord struct {
 }
 
 type TransactionListResponse struct {
-	List  []TransactionRecord `json:"list"`
-	Total int                 `json:"total"`
+	List       []TransactionRecord `json:"list"`
+	Total      int                 `json:"total"`
+	Page       int                 `json:"page"`
+	PageSize   int                 `json:"pageSize"`
+	TotalPages int                 `json:"totalPages"`
 }
 
 type CommonResponse struct {
